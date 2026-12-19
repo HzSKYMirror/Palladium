@@ -10,7 +10,7 @@ from ruamel.yaml import YAML
 from palladium.satori import escape_satori_text
 from palladium.satori import SatoriClient
 from palladium.api import PalladiumAPI
-from palladium.config import build_default_yaml
+from palladium.config import build_default_yaml, load_config
 import palladium
 import time
 
@@ -27,6 +27,49 @@ def test_default_yaml():
     assert data["satori"]["port"] == 5600
     assert data["satori"]["token"] == ""
     assert data["satori"]["max_reconnect_times"] == 10
+
+
+def test_load_config_scalar_float():
+    import tempfile
+    from pathlib import Path
+
+    class FakeLogger:
+        def info(self, *a):
+            pass
+        def warning(self, *a):
+            pass
+        def error(self, *a):
+            pass
+
+    class FakeServer:
+        def __init__(self, folder):
+            self.folder = folder
+            self.logger = FakeLogger()
+        def get_data_folder(self):
+            return self.folder
+
+    with tempfile.TemporaryDirectory() as folder:
+        Path(folder, "config.yml").write_text(
+            "enabled: true\n"
+            "satori:\n"
+            "  host: \"satori.example.com\"\n"
+            "  port: 443\n"
+            "  token: \"test-token\"\n"
+            "  secure: true\n"
+            "  reconnect_min_seconds: 1.5\n"
+            "  reconnect_max_seconds: 30.0\n"
+            "  max_reconnect_times: 10\n",
+            encoding="utf-8",
+        )
+        settings, enabled = load_config(FakeServer(folder))
+        assert enabled is True
+        assert settings.host == "satori.example.com"
+        assert settings.port == 443
+        assert settings.token == "test-token"
+        assert settings.secure is True
+        assert settings.reconnect_min_seconds == 1.5
+        assert settings.reconnect_max_seconds == 30.0
+        assert settings.max_reconnect_times == 10
 
 
 def test_api_listeners():
@@ -90,6 +133,7 @@ def test_channel_name_cache_and_escaping():
 if __name__ == "__main__":
     test_escape()
     test_default_yaml()
+    test_load_config_scalar_float()
     test_api_listeners()
     test_module_level_api_forwarding()
     test_channel_name_cache_and_escaping()

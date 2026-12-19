@@ -72,6 +72,23 @@ def resolve_token(token: str) -> str:
 	return (os.environ.get(TOKEN_ENV_VAR) or "").strip()
 
 
+def _to_plain(value: Any) -> Any:
+	"""Convert ruamel scalar/mapping subclasses to built-in Python types."""
+	if isinstance(value, dict):
+		return {_to_plain(k): _to_plain(v) for k, v in value.items()}
+	if isinstance(value, list):
+		return [_to_plain(v) for v in value]
+	if isinstance(value, bool):
+		return bool(value)
+	if isinstance(value, int):
+		return int(value)
+	if isinstance(value, float):
+		return float(value)
+	if isinstance(value, str):
+		return str(value)
+	return value
+
+
 def load_config(server: PluginServerInterface):
 	"""读取 config.yml，缺失则生成默认；缺省字段补齐并写回。返回 (设置, enabled)。"""
 	path = config_file_path(server)
@@ -109,9 +126,10 @@ def load_config(server: PluginServerInterface):
 				YAML(typ="rt").dump(root, buf)
 				path.write_text(buf.getvalue(), encoding="utf-8")
 				server.logger.info(f"[Palladium] 已补齐配置字段: {path}")
-			root["satori"]["token"] = resolve_token(str(root["satori"].get("token") or ""))
-			settings = SatoriSettings.deserialize(root["satori"])
-			enabled = bool(root.get("enabled", True))
+			satori_data = _to_plain(root["satori"])
+			satori_data["token"] = resolve_token(str(satori_data.get("token") or ""))
+			settings = SatoriSettings.deserialize(satori_data)
+			enabled = bool(_to_plain(root.get("enabled", True)))
 			server.logger.info(f"[Palladium] 配置已加载: {path}")
 			return settings, enabled
 		except Exception as e:
