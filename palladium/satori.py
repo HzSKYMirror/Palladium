@@ -3,10 +3,11 @@
 对外由 :class:`palladium.api.PalladiumAPI` 包装，本模块不暴露给业务插件直接使用。
 """
 
-import html
 import json
 import queue
 import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from typing import Callable, List, Optional
 
 import requests
@@ -21,6 +22,9 @@ class SatoriError(RuntimeError):
 	pass
 
 
+_XML_ESCAPE_TABLE = str.maketrans({"&": "&amp;", "<": "&lt;", ">": "&gt;"})
+
+
 def escape_satori_text(text: str) -> str:
 	"""把纯文本转义为可安全放入 Satori ``message.content``（XML 片段）的形式。
 
@@ -28,7 +32,7 @@ def escape_satori_text(text: str) -> str:
 	"""
 	if not text:
 		return ""
-	return str(text).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+	return str(text).translate(_XML_ESCAPE_TABLE)
 
 
 class SatoriClient:
@@ -42,6 +46,15 @@ class SatoriClient:
 		self._out_queue: "queue.Queue" = queue.Queue()
 		self._ws = None
 		self._session: Optional[requests.Session] = None
+		self._session_lock = threading.Lock()
+		self._headers_cache: Optional[dict] = None
+		self._headers_key: Optional[tuple] = None
+		self._base_cache: Optional[str] = None
+		self._base_key: Optional[tuple] = None
+		self._channel_name_cache: dict = {}
+		self._channel_name_ts: dict = {}
+		self._channel_name_lock = threading.RLock()
+		self._channel_pool: Optional[ThreadPoolExecutor] = None
 		self.connected = False
 		self.logins: List[dict] = []
 		self._platform: Optional[str] = None
@@ -89,6 +102,7 @@ class SatoriClient:
 		self._stop.clear()
 		self.reconnect_exhausted = False
 		self._session = requests.Session()
+		self._channel_pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="Palladium-Lookup")
 		self._send_thread = threading.Thread(target=self._send_loop, name="Palladium-HTTP", daemon=True)
 		self._send_thread.start()
 		self._recv_thread = threading.Thread(target=self._recv_loop, name="Palladium-WS", daemon=True)
@@ -102,6 +116,34 @@ class SatoriClient:
 		except Exception:
 			pass
 		self._out_queue.put(None)
+		if self._channel_pool is not None:
+			self._channel_pool.shutdown(wait=False, cancel_futures=True)
+			self._channel_pool = None
+
+	def _get_session(self) -> Optional[requests.Session]:
+		with self._session_lock:
+			return self._session
+
+	def _session_headers(self) -> dict:
+		platform = str(self.platform)
+		self_id = str(self.self_id)
+		key = (self.settings.token, platform, self_id)
+		if self._headers_key != key or self._headers_cache is None:
+			self._headers_cache = {
+				"Authorization": f"Bearer {self.settings.token}",
+				"Satori-Platform": platform,
+				"Satori-User-ID": self_id,
+				"Content-Type": "application/json",
+			}
+			self._headers_key = key
+		return self._headers_cache
+
+	def _cached_base(self) -> str:
+		key = (self.settings.host, self.settings.port, self.settings.secure)
+		if self._base_key != key or self._base_cache is None:
+			self._base_cache = self.http_base
+			self._base_key = key
+		return self._base_cache
 
 	def _recv_loop(self) -> None:
 		backoff = max(0.5, float(self.settings.reconnect_min_seconds or 1.0))
@@ -220,15 +262,12 @@ class SatoriClient:
 		self._apply_login()
 		if not self.platform or not self.self_id:
 			raise SatoriError("尚未确定 platform/self_id，无法发送消息")
-		headers = {
-			"Authorization": f"Bearer {self.settings.token}",
-			"Satori-Platform": str(self.platform),
-			"Satori-User-ID": str(self.self_id),
-			"Content-Type": "application/json",
-		}
-		resp = self._session.post(
-			f"{self.http_base}/v1/message.create",
-			headers=headers,
+		session = self._get_session()
+		if session is None:
+			raise SatoriError("Palladium 客户端已停止")
+		resp = session.post(
+			f"{self._cached_base()}/v1/message.create",
+			headers=self._session_headers(),
 			json={"channel_id": str(channel_id), "content": escape_satori_text(text)},
 			timeout=10,
 		)
@@ -236,25 +275,44 @@ class SatoriClient:
 			raise SatoriError(f"HTTP {resp.status_code}: {resp.text[:200]}")
 
 	def fetch_channel_name(self, channel_id) -> Optional[str]:
+		gid = str(channel_id)
+		with self._channel_name_lock:
+			if gid in self._channel_name_cache:
+				if time.monotonic() - self._channel_name_ts.get(gid, 0) < 30.0:
+					return self._channel_name_cache[gid]
 		self._apply_login()
 		if not self.platform or not self.self_id:
 			return None
-		headers = {
-			"Authorization": f"Bearer {self.settings.token}",
-			"Satori-Platform": str(self.platform),
-			"Satori-User-ID": str(self.self_id),
-			"Content-Type": "application/json",
-		}
+		session = self._get_session()
+		if session is None:
+			return None
 		try:
-			resp = requests.post(
-				f"{self.http_base}/v1/channel.get",
-				headers=headers, json={"channel_id": str(channel_id)}, timeout=6,
+			resp = session.post(
+				f"{self._cached_base()}/v1/channel.get",
+				headers=self._session_headers(), json={"channel_id": gid}, timeout=6,
 			)
 			if resp.status_code < 400:
 				data = resp.json()
 				if isinstance(data, dict):
 					name = data.get("name")
-					return str(name) if name else None
+					result = str(name) if name else None
+					with self._channel_name_lock:
+						self._channel_name_cache[gid] = result
+						self._channel_name_ts[gid] = time.monotonic()
+					return result
 		except Exception:
-			return None
+			pass
+		with self._channel_name_lock:
+			self._channel_name_cache[gid] = None
+			self._channel_name_ts[gid] = time.monotonic()
 		return None
+
+	def prefetch_channel_name(self, channel_id) -> None:
+		"""异步预热群名缓存：从线程池查询，避免阻塞 WS 接收线程。"""
+		gid = str(channel_id)
+		with self._channel_name_lock:
+			if gid in self._channel_name_cache:
+				return
+			pool = self._channel_pool
+		if pool is not None:
+			pool.submit(self.fetch_channel_name, gid)

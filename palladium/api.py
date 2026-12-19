@@ -82,3 +82,8 @@ class PalladiumAPI:
 		if not self._client:
 			return None
 		return self._client.fetch_channel_name(channel_id)
+
+	def prefetch_channel_name(self, channel_id) -> None:
+		"""异步预热群名缓存；不阻塞当前线程。"""
+		if self._client:
+			self._client.prefetch_channel_name(channel_id)

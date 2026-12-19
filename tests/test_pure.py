@@ -8,9 +8,11 @@ from io import StringIO
 from ruamel.yaml import YAML
 
 from palladium.satori import escape_satori_text
+from palladium.satori import SatoriClient
 from palladium.api import PalladiumAPI
 from palladium.config import build_default_yaml
 import palladium
+import time
 
 
 def test_escape():
@@ -64,9 +66,31 @@ def test_module_level_api_forwarding():
     palladium._api = None
 
 
+def test_channel_name_cache_and_escaping():
+    class FakeLogger:
+        def warning(self, *a):
+            pass
+    class FakeSettings:
+        host = "127.0.0.1"
+        port = 5600
+        secure = False
+        token = "t"
+        platform = "qq"
+        self_id = "bot"
+        reconnect_min_seconds = 1
+        reconnect_max_seconds = 2
+        max_reconnect_times = 1
+
+    client = SatoriClient(FakeSettings(), lambda e: None, FakeLogger())
+    client._channel_name_cache["CACHE"] = "云镜之端"
+    client._channel_name_ts["CACHE"] = time.monotonic()
+    assert client.fetch_channel_name("CACHE") == "云镜之端"
+
+
 if __name__ == "__main__":
     test_escape()
     test_default_yaml()
     test_api_listeners()
     test_module_level_api_forwarding()
+    test_channel_name_cache_and_escaping()
     print("all pure tests passed")

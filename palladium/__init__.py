@@ -57,6 +57,10 @@ def fetch_channel_name(channel_id):
 	return _require_api().fetch_channel_name(channel_id)
 
 
+def prefetch_channel_name(channel_id) -> None:
+	_require_api().prefetch_channel_name(channel_id)
+
+
 def add_listener(callback) -> None:
 	_require_api().add_listener(callback)
 
