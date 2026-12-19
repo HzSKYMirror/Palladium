@@ -1,0 +1,78 @@
+# Palladium
+
+[简体中文](README.md) | English
+
+A MCDReforged plugin exposing a **Satori protocol** connection API. It only manages the Satori server connection and message send/receive; business plugins (e.g. [Platinum](https://github.com/HzSKYMirror/Platinum)) build features on top of it.
+
+> ✅ **QQ official bots are supported** (platform `qq`, e.g. the llbot adapter). QQ official group IDs are `group_openid` hashes, not QQ group numbers.
+
+## Features
+
+- WebSocket `/v1/events` for events, HTTP `/v1/message.create` for sending
+- Auto-discovers login identity from READY (config can override `platform` / `self_id`)
+- Exponential reconnect backoff with a max-attempt cap, plus idle WS ping keepalive
+- Automatic XML escaping (`& < >`) on outgoing messages, so callers do not need to care
+
+## Public API
+
+From any plugin:
+
+```python
+palladium = server.get_plugin_instance("palladium")
+```
+
+| Member | Description |
+| --- | --- |
+| `connected: bool` | Whether READY has been received |
+| `platform` / `self_id` / `logins` | Current login identity and accounts from READY |
+| `send_message(channel_id, content) -> bool` | Async enqueue; returns False if no login identity, True if queued |
+| `fetch_channel_name(channel_id) -> Optional[str]` | Look up a group/channel name; None on failure |
+| `add_listener(callback)` / `remove_listener(callback)` | Subscribe/unsubscribe, `callback(event: dict)` |
+
+`event` is the raw Satori op:0 EVENT body (e.g. `{"type": "message-created", "message": {...}}`).
+**Callbacks run on the WS receive thread — keep them fast.**
+
+Example:
+
+```python
+def on_satori_event(event: dict):
+    if event.get("type") != "message-created":
+        return
+    # handle message...
+
+palladium.add_listener(on_satori_event)
+palladium.send_message("GROUP_OPENID", "hello")
+```
+
+## Install / Config
+
+```bash
+!!MCDR plugin install palladium
+```
+
+First load generates `config/palladium/config.yml`:
+
+```yaml
+enabled: true
+satori:
+  host: "127.0.0.1"
+  port: 5600
+  token: ""            # empty -> env var PALLADIUM_SATORI_TOKEN
+  platform: ""         # empty -> first login from READY
+  self_id: ""
+  secure: false        # true = https / wss
+  reconnect_min_seconds: 1.0
+  reconnect_max_seconds: 30.0
+  max_reconnect_times: 10
+```
+
+Python dependency: `websocket-client` (`requests` ships with MCDR).
+
+## Credits
+
+The Satori server used during development and testing is provided by
+**[linyuchen/llbot](https://github.com/linyuchen/llbot)**.
+
+## License
+
+Licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0).

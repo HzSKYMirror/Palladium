@@ -1,0 +1,18 @@
+{
+	"id": "palladium",
+	"version": "26.12.20",
+	"name": "Palladium",
+	"description": {
+		"zh_cn": "钯 — Satori 连接 API：连接 Satori 服务端，提供收发消息、群名查询与事件订阅接口，供其它 MCDR 插件复用。",
+		"en_us": "Palladium - Satori connection API: connects to a Satori server and exposes send/receive, channel lookup and event subscription for other MCDR plugins."
+	},
+	"author": [
+		"云镜之端"
+	],
+	"link": "https://www.skymirror.top",
+	"dependencies": {
+		"mcdreforged": ">=2.6.0"
+	},
+	"entrypoint": "palladium",
+	"resources": []
+}
