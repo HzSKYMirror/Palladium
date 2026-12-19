@@ -10,6 +10,7 @@ from ruamel.yaml import YAML
 from palladium.satori import escape_satori_text
 from palladium.api import PalladiumAPI
 from palladium.config import build_default_yaml
+import palladium
 
 
 def test_escape():
@@ -45,8 +46,27 @@ def test_api_listeners():
     assert api.connected is False and api.send_message("g", "x") is False
 
 
+def test_module_level_api_forwarding():
+    class FakeLogger:
+        def warning(self, *a):
+            pass
+    api = PalladiumAPI(None, FakeLogger())
+    palladium._api = api
+    palladium._client = None
+    assert palladium.get_api() is api
+    assert palladium.get_connected() is False
+    assert palladium.get_available() is False
+    assert palladium.send_message("g", "x") is False
+    called = []
+    palladium.add_listener(lambda e: called.append(e))
+    api._dispatch({"type": "t"})
+    assert called == [{"type": "t"}]
+    palladium._api = None
+
+
 if __name__ == "__main__":
     test_escape()
     test_default_yaml()
     test_api_listeners()
+    test_module_level_api_forwarding()
     print("all pure tests passed")

@@ -21,15 +21,18 @@ MCDReforged 插件：基于 **Satori 协议** 的连接 API。只负责连接 Sa
 palladium = server.get_plugin_instance("palladium")
 ```
 
-可用属性/方法：
+模块上可直接调用：
 
-| 成员 | 说明 |
+| 函数 | 说明 |
 | --- | --- |
-| `connected: bool` | 是否已 READY |
-| `platform` / `self_id` / `logins` | 当前登录身份与 READY 返回的账号列表 |
+| `get_api()` | 获取 `PalladiumAPI` 对象（见下文，推荐） |
+| `get_connected() -> bool` / `get_platform()` / `get_self_id()` / `get_logins()` | 连接状态与登录身份 |
 | `send_message(channel_id, content) -> bool` | 异步发送；未登录返回 False，入队返回 True |
 | `fetch_channel_name(channel_id) -> Optional[str]` | 查询群名，失败返回 None |
 | `add_listener(callback)` / `remove_listener(callback)` | 订阅/退订事件，`callback(event: dict)` |
+
+`get_api()` 返回的 `PalladiumAPI` 对象还提供属性 `connected` / `platform` / `self_id` / `logins` / `available`，
+以及同名方法 `send_message` / `fetch_channel_name` / `add_listener` / `remove_listener`。
 
 `event` 是 Satori op:0 EVENT 的原始 body（如 `{"type": "message-created", "message": {...}}`）。**回调在 WS 接收线程执行，请勿做耗时操作。**
 

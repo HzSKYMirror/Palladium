@@ -21,13 +21,18 @@ From any plugin:
 palladium = server.get_plugin_instance("palladium")
 ```
 
-| Member | Description |
+Direct module-level functions:
+
+| Function | Description |
 | --- | --- |
-| `connected: bool` | Whether READY has been received |
-| `platform` / `self_id` / `logins` | Current login identity and accounts from READY |
-| `send_message(channel_id, content) -> bool` | Async enqueue; returns False if no login identity, True if queued |
+| `get_api()` | Get the `PalladiumAPI` object (recommended; see below) |
+| `get_connected() -> bool` / `get_platform()` / `get_self_id()` / `get_logins()` | Connection state and login identity |
+| `send_message(channel_id, content) -> bool` | Async enqueue; False if no login identity, True if queued |
 | `fetch_channel_name(channel_id) -> Optional[str]` | Look up a group/channel name; None on failure |
 | `add_listener(callback)` / `remove_listener(callback)` | Subscribe/unsubscribe, `callback(event: dict)` |
+
+The `PalladiumAPI` object from `get_api()` also exposes attributes `connected` / `platform` /
+`self_id` / `logins` / `available`, plus the same methods listed above.
 
 `event` is the raw Satori op:0 EVENT body (e.g. `{"type": "message-created", "message": {...}}`).
 **Callbacks run on the WS receive thread — keep them fast.**

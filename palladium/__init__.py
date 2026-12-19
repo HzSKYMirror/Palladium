@@ -21,6 +21,50 @@ def get_api() -> Optional[PalladiumAPI]:
 	return _api
 
 
+def _require_api() -> PalladiumAPI:
+	if _api is None:
+		raise RuntimeError("Palladium API 尚未就绪（插件未加载或加载失败）")
+	return _api
+
+
+# 顶层转发：server.get_plugin_instance("palladium") 返回的是本模块，业务插件可直接在模块上调用 API。
+# 注意模块不支持 @property 描述符，状态一律提供 getter 函数；对象式 API 请用 get_api()。
+def get_connected() -> bool:
+	return _require_api().connected
+
+
+def get_platform():
+	return _require_api().platform
+
+
+def get_self_id():
+	return _require_api().self_id
+
+
+def get_logins():
+	return _require_api().logins
+
+
+def get_available() -> bool:
+	return _api is not None and _api.available
+
+
+def send_message(channel_id, content) -> bool:
+	return _require_api().send_message(channel_id, content)
+
+
+def fetch_channel_name(channel_id):
+	return _require_api().fetch_channel_name(channel_id)
+
+
+def add_listener(callback) -> None:
+	_require_api().add_listener(callback)
+
+
+def remove_listener(callback) -> None:
+	_require_api().remove_listener(callback)
+
+
 def on_load(server: PluginServerInterface, prev_module) -> None:
 	global _api, _client
 	server.logger.info("[Palladium] 正在加载 钯 ...")
