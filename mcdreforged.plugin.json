@@ -3,7 +3,7 @@
 	"version": "26.12.21",
 	"name": "Palladium",
 	"description": {
-		"zh_cn": "钯 — Satori 连接 API：连接 Satori 服务端，提供收发消息、群名查询与事件订阅接口，供其它 MCDR 插件复用。",
+		"zh_cn": "钯 — Satori连接API：连接Satori服务端，提供收发消息、群名查询与事件订阅接口，供其它插件复用。QQ官方机器人/Telegram等平台均可转成Satori协议",
 		"en_us": "Palladium - Satori connection API: connects to a Satori server and exposes send/receive, channel lookup and event subscription for other MCDR plugins."
 	},
 	"author": [
