@@ -1,6 +1,6 @@
 {
 	"id": "palladium",
-	"version": "26.12.20",
+	"version": "26.12.21",
 	"name": "Palladium",
 	"description": {
 		"zh_cn": "钯 — Satori 连接 API：连接 Satori 服务端，提供收发消息、群名查询与事件订阅接口，供其它 MCDR 插件复用。",
