@@ -9,8 +9,8 @@ A MCDReforged plugin exposing a **Satori protocol** connection API. It only mana
 ## Features
 
 - WebSocket `/v1/events` for events, HTTP `/v1/message.create` for sending
-- Auto-discovers login identity from READY (config can override `platform` / `self_id`)
-- Exponential reconnect backoff with a max-attempt cap, plus idle WS ping keepalive
+- Auto-discovers login identity (config can override `platform` / `self_id`)
+- Reconnect on disconnect with a configurable max consecutive-attempt cap, plus idle WS ping keepalive
 - Automatic XML escaping (`& < >`) on outgoing messages, so callers do not need to care
 - Optional `debug` switch for detailed config and reconnect logs
 
@@ -50,10 +50,13 @@ palladium.add_listener(on_satori_event)
 palladium.send_message("GROUP_OPENID", "hello")
 ```
 
-## Install / Config
+## Install / Upgrade / Config
 
 ```bash
+# install
 !!MCDR plugin install palladium
+# update
+!!MCDR plugin install -U palladium
 ```
 
 First load generates `config/palladium/config.yml`:
@@ -73,7 +76,7 @@ satori:
   max_reconnect_times: 10
 ```
 
-Python dependency: `websocket-client` (`requests` ships with MCDR).
+Python dependency: `websocket-client`.
 
 ## Credits
 
@@ -83,3 +86,4 @@ The Satori server used during development and testing is provided by
 ## License
 
 Licensed under the [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0).
+Extensions built on this project are welcome.

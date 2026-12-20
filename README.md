@@ -9,8 +9,8 @@ MCDReforged 插件：基于 **Satori 协议** 的连接 API。只负责连接 Sa
 ## 功能
 
 - WebSocket `/v1/events` 接收 Satori 事件，HTTP `/v1/message.create` 发送消息
-- 自动识别 READY 登录账号（platform / self_id），支持配置覆盖
-- 断线指数退避重连、可设最大连续重连次数、空闲 WS ping 保活
+- 自动识别登录账号（platform / self_id），支持配置覆盖
+- 断线重连、可设最大连续重连次数、空闲 WS ping 保活
 - 发消息自动做 XML 转义（`& < >`），业务插件无需关心 Satori content 格式
 - 可配置 `debug` 开关，开启后输出配置、重连等详细日志
 
@@ -49,10 +49,13 @@ palladium.add_listener(on_satori_event)
 palladium.send_message("GROUP_OPENID", "hello")
 ```
 
-## 安装 / 配置
+## 安装 / 升级 配置
 
 ```bash
+# 安装
 !!MCDR plugin install palladium
+# 更新
+!!MCDR plugin install -U palladium
 ```
 
 首次加载生成 `config/palladium/config.yml`：
@@ -72,7 +75,7 @@ satori:
   max_reconnect_times: 10
 ```
 
-Python 依赖：`websocket-client`（`requests` 由 MCDR 自带）。
+Python 依赖：`websocket-client`。
 
 ## 开发测试致谢
 
@@ -81,3 +84,4 @@ Python 依赖：`websocket-client`（`requests` 由 MCDR 自带）。
 ## 许可证
 
 本项目基于 [AGPL-3.0](LICENSE) 许可证开源。
+欢迎基于本项目的扩展开发
