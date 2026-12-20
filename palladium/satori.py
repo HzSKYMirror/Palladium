@@ -36,10 +36,11 @@ def escape_satori_text(text: str) -> str:
 
 
 class SatoriClient:
-	def __init__(self, settings, on_event: Callable[[dict], None], logger):
+	def __init__(self, settings, on_event: Callable[[dict], None], logger, debug: bool = False):
 		self.settings = settings
 		self.on_event = on_event
 		self.logger = logger
+		self.debug = bool(debug)
 		self._stop = threading.Event()
 		self._recv_thread: Optional[threading.Thread] = None
 		self._send_thread: Optional[threading.Thread] = None
@@ -60,6 +61,12 @@ class SatoriClient:
 		self._platform: Optional[str] = None
 		self._self_id: Optional[str] = None
 		self.reconnect_exhausted = False
+
+	def _detail(self, message: str) -> None:
+		if self.debug:
+			self.logger.info(message)
+		else:
+			self.logger.debug(message)
 
 	@property
 	def http_base(self) -> str:
@@ -164,7 +171,7 @@ class SatoriClient:
 			if self._stop.is_set():
 				break
 			if error is not None:
-				self.logger.warning(f"[Palladium] Satori 连接断开/异常: {error}")
+				self.logger.warning(f"Satori 连接断开/异常: {error}")
 			if had_session:
 				failures = 0
 				backoff = max(0.5, float(self.settings.reconnect_min_seconds or 1.0))
@@ -173,19 +180,19 @@ class SatoriClient:
 				if max_attempts > 0 and failures >= max_attempts:
 					self.reconnect_exhausted = True
 					self.logger.error(
-						f"[Palladium] 连续重连失败已达上限 {max_attempts} 次，已停止重连；"
+						f"连续重连失败已达上限 {max_attempts} 次，已停止重连；"
 						f"请检查 Satori 服务端或令牌，重启插件（!!MCDR reload plugin）后才会再次尝试"
 					)
 					break
 				limit = max_attempts if max_attempts > 0 else "∞"
-				self.logger.warning(f"[Palladium] 第 {failures}/{limit} 次重连尝试")
+				self._detail(f"第 {failures}/{limit} 次重连尝试")
 			if self._stop.wait(backoff):
 				break
 			backoff = min(backoff * 2.0, max_backoff)
 
 	def _connect_once(self) -> None:
 		header = [f"Authorization: Bearer {self.settings.token}"]
-		self.logger.info(f"[Palladium] 正在连接 Satori: {self.ws_url}")
+		self.logger.info(f"正在连接 Satori: {self.ws_url}")
 		ws = websocket.create_connection(
 			self.ws_url, header=header, timeout=15,
 			enable_multithread=True, suppress_origin=True,
@@ -228,13 +235,13 @@ class SatoriClient:
 				f"{(((l.get('user') or {}).get('id')) if isinstance(l, dict) else '?')}"
 				for l in self.logins
 			)
-			self.logger.info(f"[Palladium] Satori 已就绪，登录账号: {ids or '(无)'}")
+			self.logger.info(f"Satori 已就绪，登录账号: {ids or '(无)'}")
 		elif op == 0:  # EVENT
 			if isinstance(body, dict):
 				try:
 					self.on_event(body)
 				except Exception as e:
-					self.logger.warning(f"[Palladium] 处理 Satori 事件出错: {e}")
+					self.logger.warning(f"处理 Satori 事件出错: {e}")
 		elif op == 1:  # PING -> PONG
 			sn = (body or {}).get("sn") if isinstance(body, dict) else None
 			try:
@@ -256,7 +263,7 @@ class SatoriClient:
 			try:
 				self._post_message(channel_id, text)
 			except Exception as e:
-				self.logger.warning(f"[Palladium] 发送消息到 {channel_id} 失败: {e}")
+				self.logger.warning(f"发送消息到 {channel_id} 失败: {e}")
 
 	def _post_message(self, channel_id: str, text: str) -> None:
 		self._apply_login()

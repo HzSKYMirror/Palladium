@@ -9,11 +9,12 @@ from typing import Optional
 from mcdreforged.api.all import PluginServerInterface
 
 from .api import PalladiumAPI
-from .config import load_config
+from .config import load_config, log_detail
 from .satori import SatoriClient
 
 _api: Optional[PalladiumAPI] = None
 _client: Optional[SatoriClient] = None
+_debug: bool = False
 
 
 def get_api() -> Optional[PalladiumAPI]:
@@ -70,29 +71,31 @@ def remove_listener(callback) -> None:
 
 
 def on_load(server: PluginServerInterface, prev_module) -> None:
-	global _api, _client
-	server.logger.info("[Palladium] 正在加载 钯 ...")
+	global _api, _client, _debug
+	server.logger.debug("正在加载 钯 ...")
 
-	settings, enabled = load_config(server)
+	settings, enabled, debug = load_config(server)
+	_debug = debug
 	if not enabled:
-		server.logger.info("[Palladium] enabled=false，仅提供 API，不连接 Satori")
+		server.logger.info("enabled=false，仅提供 API，不连接 Satori")
 		_api = PalladiumAPI(None, server.logger)
+		log_detail(server.logger, debug, "钯 已加载（仅 API）")
 		return
 
 	api = PalladiumAPI(None, server.logger)
-	client = SatoriClient(settings, api._dispatch, server.logger)
+	client = SatoriClient(settings, api._dispatch, server.logger, debug=debug)
 	api._client = client
 	_api = api
 	_client = client
 	try:
 		client.start()
 	except Exception as e:
-		server.logger.error(f"[Palladium] 启动 Satori 客户端失败: {e}")
-	server.logger.info("[Palladium] 钯 已加载，API 可通过 get_plugin_instance('palladium') 获取")
+		server.logger.error(f"启动 Satori 客户端失败: {e}")
+	log_detail(server.logger, debug, "钯 已加载，API 可通过 get_plugin_instance('palladium') 获取")
 
 
 def on_unload(server: PluginServerInterface) -> None:
-	global _api, _client
+	global _api, _client, _debug
 	if _client is not None:
 		try:
 			_client.stop()
@@ -100,4 +103,5 @@ def on_unload(server: PluginServerInterface) -> None:
 			pass
 	_client = None
 	_api = None
-	server.logger.info("[Palladium] 钯 已卸载")
+	log_detail(server.logger, _debug, "钯 已卸载")
+	_debug = False

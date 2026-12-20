@@ -23,6 +23,7 @@ def test_escape():
 
 def test_default_yaml():
     data = YAML(typ="safe").load(StringIO(build_default_yaml()))
+    assert data["debug"] is False
     assert data["satori"]["host"] == "127.0.0.1"
     assert data["satori"]["port"] == 5600
     assert data["satori"]["token"] == ""
@@ -34,6 +35,8 @@ def test_load_config_scalar_float():
     from pathlib import Path
 
     class FakeLogger:
+        def debug(self, *a):
+            pass
         def info(self, *a):
             pass
         def warning(self, *a):
@@ -51,6 +54,7 @@ def test_load_config_scalar_float():
     with tempfile.TemporaryDirectory() as folder:
         Path(folder, "config.yml").write_text(
             "enabled: true\n"
+            "debug: true\n"
             "satori:\n"
             "  host: \"satori.example.com\"\n"
             "  port: 443\n"
@@ -61,8 +65,9 @@ def test_load_config_scalar_float():
             "  max_reconnect_times: 10\n",
             encoding="utf-8",
         )
-        settings, enabled = load_config(FakeServer(folder))
+        settings, enabled, debug = load_config(FakeServer(folder))
         assert enabled is True
+        assert debug is True
         assert settings.host == "satori.example.com"
         assert settings.port == 443
         assert settings.token == "test-token"

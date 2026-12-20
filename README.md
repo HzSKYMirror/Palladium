@@ -12,6 +12,7 @@ MCDReforged 插件：基于 **Satori 协议** 的连接 API。只负责连接 Sa
 - 自动识别 READY 登录账号（platform / self_id），支持配置覆盖
 - 断线指数退避重连、可设最大连续重连次数、空闲 WS ping 保活
 - 发消息自动做 XML 转义（`& < >`），业务插件无需关心 Satori content 格式
+- 可配置 `debug` 开关，开启后输出配置、重连等详细日志
 
 ## 公开 API
 
@@ -58,6 +59,7 @@ palladium.send_message("GROUP_OPENID", "hello")
 
 ```yaml
 enabled: true
+debug: false         # 调试：输出配置、重连等详细日志
 satori:
   host: "127.0.0.1"
   port: 5600

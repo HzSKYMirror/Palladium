@@ -38,6 +38,7 @@ _DEFAULT_YAML_TEMPLATE = """# Palladium（钯）配置文件 —— Satori 连�
 # 修改后执行: !!MCDR reload plugin  生效
 
 enabled: true
+debug: false          # 调试：输出配置、重连等详细日志
 
 # ===== Satori 连接 =====
 satori:
@@ -89,16 +90,24 @@ def _to_plain(value: Any) -> Any:
 	return value
 
 
+def log_detail(logger, debug: bool, message: str) -> None:
+	"""详细日志：debug=true 时输出到 INFO，否则仅输出到 DEBUG。"""
+	if debug:
+		logger.info(message)
+	else:
+		logger.debug(message)
+
+
 def load_config(server: PluginServerInterface):
-	"""读取 config.yml，缺失则生成默认；缺省字段补齐并写回。返回 (设置, enabled)。"""
+	"""读取 config.yml，缺失则生成默认；缺省字段补齐并写回。返回 (设置, enabled, debug)。"""
 	path = config_file_path(server)
 	if not path.is_file():
 		try:
 			path.parent.mkdir(parents=True, exist_ok=True)
 			path.write_text(build_default_yaml(), encoding="utf-8")
-			server.logger.info(f"[Palladium] 已生成默认配置: {path}")
+			server.logger.info(f"已生成默认配置: {path}")
 		except Exception as e:
-			server.logger.error(f"[Palladium] 写入默认配置失败 {path}: {e}")
+			server.logger.error(f"写入默认配置失败 {path}: {e}")
 
 	if YAML is not None:
 		try:
@@ -111,6 +120,13 @@ def load_config(server: PluginServerInterface):
 			changed = False
 			if "enabled" not in root:
 				root["enabled"] = True
+				changed = True
+			if "debug" not in root:
+				if "enabled" in root and hasattr(root, "insert"):
+					keys = list(root.keys())
+					root.insert(keys.index("enabled") + 1, "debug", False)
+				else:
+					root["debug"] = False
 				changed = True
 			s = root.setdefault("satori", {})
 			if not isinstance(s, dict):
@@ -125,16 +141,17 @@ def load_config(server: PluginServerInterface):
 				buf = StringIO()
 				YAML(typ="rt").dump(root, buf)
 				path.write_text(buf.getvalue(), encoding="utf-8")
-				server.logger.info(f"[Palladium] 已补齐配置字段: {path}")
+				log_detail(server.logger, bool(_to_plain(root.get("debug", False))), f"已补齐配置字段: {path}")
 			satori_data = _to_plain(root["satori"])
 			satori_data["token"] = resolve_token(str(satori_data.get("token") or ""))
 			settings = SatoriSettings.deserialize(satori_data)
 			enabled = bool(_to_plain(root.get("enabled", True)))
-			server.logger.info(f"[Palladium] 配置已加载: {path}")
-			return settings, enabled
+			debug = bool(_to_plain(root.get("debug", False)))
+			log_detail(server.logger, debug, f"配置已加载: {path}")
+			return settings, enabled, debug
 		except Exception as e:
-			server.logger.warning(f"[Palladium] 读取配置失败，使用默认: {e}")
+			server.logger.warning(f"读取配置失败，使用默认: {e}")
 
 	settings = SatoriSettings()
 	settings.token = resolve_token(settings.token)
-	return settings, True
+	return settings, True, False

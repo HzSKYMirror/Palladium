@@ -66,7 +66,7 @@ class PalladiumAPI:
 			try:
 				cb(event)
 			except Exception as e:
-				self.logger.warning(f"[Palladium] 事件监听器 {cb!r} 出错: {e}")
+				self.logger.warning(f"事件监听器 {cb!r} 出错: {e}")
 
 	# ---- 发送 / 查询 ----
 	def send_message(self, channel_id, content) -> bool:

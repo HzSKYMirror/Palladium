@@ -12,6 +12,7 @@ A MCDReforged plugin exposing a **Satori protocol** connection API. It only mana
 - Auto-discovers login identity from READY (config can override `platform` / `self_id`)
 - Exponential reconnect backoff with a max-attempt cap, plus idle WS ping keepalive
 - Automatic XML escaping (`& < >`) on outgoing messages, so callers do not need to care
+- Optional `debug` switch for detailed config and reconnect logs
 
 ## Public API
 
@@ -59,6 +60,7 @@ First load generates `config/palladium/config.yml`:
 
 ```yaml
 enabled: true
+debug: false         # debug: detailed config and reconnect logs
 satori:
   host: "127.0.0.1"
   port: 5600
