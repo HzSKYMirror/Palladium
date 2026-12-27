@@ -58,8 +58,8 @@ def fetch_channel_name(channel_id):
 	return _require_api().fetch_channel_name(channel_id)
 
 
-def prefetch_channel_name(channel_id) -> None:
-	_require_api().prefetch_channel_name(channel_id)
+def prefetch_channel_name(channel_id) -> Optional[str]:
+	return _require_api().prefetch_channel_name(channel_id)
 
 
 def add_listener(callback) -> None:
@@ -77,7 +77,7 @@ def on_load(server: PluginServerInterface, prev_module) -> None:
 	settings, enabled, debug = load_config(server)
 	_debug = debug
 	if not enabled:
-		server.logger.info("enabled=false，仅提供 API，不连接 Satori")
+		server.logger.info("连接已禁用，仅提供 API")
 		_api = PalladiumAPI(None, server.logger)
 		log_detail(server.logger, debug, "钯 已加载（仅 API）")
 		return
@@ -90,6 +90,9 @@ def on_load(server: PluginServerInterface, prev_module) -> None:
 	try:
 		client.start()
 	except Exception as e:
+		client.stop()
+		api._client = None
+		_client = None
 		server.logger.error(f"启动 Satori 客户端失败: {e}")
 	log_detail(server.logger, debug, "钯 已加载，API 可通过 get_plugin_instance('palladium') 获取")
 
@@ -99,8 +102,10 @@ def on_unload(server: PluginServerInterface) -> None:
 	if _client is not None:
 		try:
 			_client.stop()
-		except Exception:
-			pass
+		except Exception as e:
+			server.logger.warning(f"停止 Satori 客户端失败: {type(e).__name__}")
+	if _api is not None:
+		_api._client = None
 	_client = None
 	_api = None
 	log_detail(server.logger, _debug, "钯 已卸载")

@@ -10,7 +10,7 @@ A MCDReforged plugin exposing a **Satori protocol** connection API. It only mana
 
 - WebSocket `/v1/events` for events, HTTP `/v1/message.create` for sending
 - Auto-discovers login identity (config can override `platform` / `self_id`)
-- Reconnect on disconnect with a configurable max consecutive-attempt cap, plus idle WS ping keepalive
+- Automatic reconnect with a configurable retry limit and Satori heartbeats every 10 seconds
 - Automatic XML escaping (`& < >`) on outgoing messages, so callers do not need to care
 - Optional `debug` switch for detailed config and reconnect logs
 
@@ -28,8 +28,9 @@ Direct module-level functions:
 | --- | --- |
 | `get_api()` | Get the `PalladiumAPI` object (recommended; see below) |
 | `get_connected() -> bool` / `get_platform()` / `get_self_id()` / `get_logins()` | Connection state and login identity |
-| `send_message(channel_id, content) -> bool` | Async enqueue; False if no login identity, True if queued |
+| `send_message(channel_id, content) -> bool` | True when queued. Returns False for a missing identity, stopped client or full queue. |
 | `fetch_channel_name(channel_id) -> Optional[str]` | Look up a group/channel name; None on failure |
+| `prefetch_channel_name(channel_id) -> Optional[str]` | Return a cached name or start a background lookup. Entries expire after 30 seconds. |
 | `add_listener(callback)` / `remove_listener(callback)` | Subscribe/unsubscribe, `callback(event: dict)` |
 
 The `PalladiumAPI` object from `get_api()` also exposes attributes `connected` / `platform` /
