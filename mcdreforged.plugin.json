@@ -1,6 +1,6 @@
 {
 	"id": "palladium",
-	"version": "26.12.21",
+	"version": "26.12.25",
 	"name": "Palladium",
 	"description": {
 		"zh_cn": "钯 — Satori连接API：连接Satori服务端，提供收发消息、群名查询与事件订阅接口，供其它插件复用。QQ官方机器人/Telegram等平台均可转成Satori协议",
