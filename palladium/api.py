@@ -66,24 +66,20 @@ class PalladiumAPI:
 			try:
 				cb(event)
 			except Exception as e:
-				self.logger.warning(f"事件监听器 {cb!r} 出错: {e}")
+				self.logger.warning(f"事件监听器 {getattr(cb, '__name__', type(cb).__name__)} 出错: {type(e).__name__}")
 
 	# ---- 发送 / 查询 ----
 	def send_message(self, channel_id, content) -> bool:
-		"""异步入队发送；没有任何登录身份时返回 False，否则返回 True 并异步 POST。"""
-		if not self._client or not content:
-			return False
-		if not (self._client.platform and self._client.self_id):
-			return False
-		self._client.send_message(channel_id, str(content))
-		return True
+		"""返回消息是否成功入队。"""
+		return bool(self._client and self._client.send_message(channel_id, content))
 
 	def fetch_channel_name(self, channel_id) -> Optional[str]:
 		if not self._client:
 			return None
 		return self._client.fetch_channel_name(channel_id)
 
-	def prefetch_channel_name(self, channel_id) -> None:
-		"""异步预热群名缓存；不阻塞当前线程。"""
+	def prefetch_channel_name(self, channel_id) -> Optional[str]:
+		"""有缓存则返回群名，否则异步预热。"""
 		if self._client:
-			self._client.prefetch_channel_name(channel_id)
+			return self._client.prefetch_channel_name(channel_id)
+		return None

@@ -10,7 +10,7 @@ MCDReforged 插件：基于 **Satori 协议** 的连接 API。只负责连接 Sa
 
 - WebSocket `/v1/events` 接收 Satori 事件，HTTP `/v1/message.create` 发送消息
 - 自动识别登录账号（platform / self_id），支持配置覆盖
-- 断线重连、可设最大连续重连次数、空闲 WS ping 保活
+- 断线自动重连，可设最大连续失败次数。每 10 秒发送 Satori 心跳，等待 READY 或 PONG 超时后重连
 - 发消息自动做 XML 转义（`& < >`），业务插件无需关心 Satori content 格式
 - 可配置 `debug` 开关，开启后输出配置、重连等详细日志
 
@@ -28,8 +28,9 @@ palladium = server.get_plugin_instance("palladium")
 | --- | --- |
 | `get_api()` | 获取 `PalladiumAPI` 对象（见下文，推荐） |
 | `get_connected() -> bool` / `get_platform()` / `get_self_id()` / `get_logins()` | 连接状态与登录身份 |
-| `send_message(channel_id, content) -> bool` | 异步发送；未登录返回 False，入队返回 True |
+| `send_message(channel_id, content) -> bool` | 成功入队返回 True。身份不完整、客户端已停止或队列已满时返回 False |
 | `fetch_channel_name(channel_id) -> Optional[str]` | 查询群名，失败返回 None |
+| `prefetch_channel_name(channel_id) -> Optional[str]` | 命中缓存时返回群名，否则在后台查询，缓存有效期 30 秒 |
 | `add_listener(callback)` / `remove_listener(callback)` | 订阅/退订事件，`callback(event: dict)` |
 
 `get_api()` 返回的 `PalladiumAPI` 对象还提供属性 `connected` / `platform` / `self_id` / `logins` / `available`，

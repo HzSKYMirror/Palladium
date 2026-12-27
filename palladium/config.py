@@ -111,10 +111,9 @@ def load_config(server: PluginServerInterface):
 
 	if YAML is not None:
 		try:
-			from io import StringIO
-			root = YAML(typ="rt").load(StringIO(path.read_text(encoding="utf-8"))) or {}
+			root = YAML(typ="rt").load(StringIO(path.read_text(encoding="utf-8")))
 			if not isinstance(root, dict):
-				root = {}
+				raise ValueError("配置根节点应为映射")
 			ref = SatoriSettings().serialize()
 			ref["token"] = ""
 			changed = False
@@ -130,28 +129,29 @@ def load_config(server: PluginServerInterface):
 				changed = True
 			s = root.setdefault("satori", {})
 			if not isinstance(s, dict):
-				s = {}
-				root["satori"] = s
-				changed = True
+				raise ValueError("satori 应为映射")
 			for k, v in ref.items():
 				if k not in s:
 					s[k] = v
 					changed = True
+			enabled, debug = root["enabled"], root["debug"]
+			if not isinstance(enabled, bool) or not isinstance(debug, bool):
+				raise ValueError("enabled 和 debug 应为布尔值")
+			satori_data = _to_plain(s)
+			if type(satori_data["self_id"]) is int:
+				satori_data["self_id"] = str(satori_data["self_id"])
+			satori_data["token"] = resolve_token(str(satori_data.get("token") or ""))
+			settings = SatoriSettings.deserialize(satori_data)
 			if changed:
 				buf = StringIO()
 				YAML(typ="rt").dump(root, buf)
 				path.write_text(buf.getvalue(), encoding="utf-8")
-				log_detail(server.logger, bool(_to_plain(root.get("debug", False))), f"已补齐配置字段: {path}")
-			satori_data = _to_plain(root["satori"])
-			satori_data["token"] = resolve_token(str(satori_data.get("token") or ""))
-			settings = SatoriSettings.deserialize(satori_data)
-			enabled = bool(_to_plain(root.get("enabled", True)))
-			debug = bool(_to_plain(root.get("debug", False)))
+				log_detail(server.logger, debug, f"已补齐配置字段: {path}")
 			log_detail(server.logger, debug, f"配置已加载: {path}")
 			return settings, enabled, debug
 		except Exception as e:
-			server.logger.warning(f"读取配置失败，使用默认: {e}")
-
-	settings = SatoriSettings()
-	settings.token = resolve_token(settings.token)
-	return settings, True, False
+			# YAML 异常可能含有原文片段。解析失败时也不能向默认地址发起连接。
+			server.logger.error(f"读取配置失败 {path} ({type(e).__name__})，已禁用连接")
+	else:
+		server.logger.error("缺少 ruamel.yaml，已禁用连接")
+	return SatoriSettings(), False, False
